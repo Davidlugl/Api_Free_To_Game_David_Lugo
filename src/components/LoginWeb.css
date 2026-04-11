@@ -1,0 +1,135 @@
+.login-web-container {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  background-color: #0f1923;
+  background-image: linear-gradient(rgba(15, 25, 35, 0.6), rgba(15, 25, 35, 0.8)), url('https://cdn.mos.cms.futurecdn.net/v2/t:0,l:240,cw:1440,ch:1080,q:80,w:1440/9xBT864XC3j5wcZRPgQapa.png');
+  background-size: cover;
+  background-position: center;
+  font-family: 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  overflow: hidden;
+}
+
+.netflix-logo {
+  position: absolute;
+  top: 30px;
+  left: 50px;
+  color: #ff4655; /* Valorant Red */
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  text-shadow: 0 0 15px rgba(255, 70, 85, 0.6);
+}
+
+.login-card-web {
+  background-color: rgba(15, 25, 35, 0.9);
+  width: 450px;
+  padding: 60px 68px 50px;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(12px);
+}
+
+.login-card-web h1 {
+  color: #ece8e1;
+  margin-bottom: 35px;
+  font-size: 36px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  border-left: 4px solid #ff4655;
+  padding-left: 20px;
+}
+
+.input-group {
+  margin-bottom: 20px;
+}
+
+.input-group input {
+  width: 100%;
+  padding: 16px 20px;
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0px;
+  color: #ece8e1;
+  font-size: 16px;
+  box-sizing: border-box;
+  transition: all 0.3s ease;
+}
+
+.input-group input:focus {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-color: #ff4655;
+  outline: none;
+}
+
+.login-button-web {
+  width: 100%;
+  padding: 18px;
+  background-color: #ff4655;
+  color: #ece8e1;
+  border: none;
+  font-size: 14px;
+  font-weight: 900;
+  border-radius: 0px;
+  cursor: pointer;
+  margin-top: 24px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  transition: all 0.2s ease;
+}
+
+.login-button-web:hover {
+  background-color: #ece8e1;
+  color: #0f1923;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(255, 70, 85, 0.4);
+}
+
+.help-links {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 20px;
+  color: #768079;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.help-links a {
+  color: #768079;
+  text-decoration: none;
+}
+
+.help-links a:hover {
+  color: #ff4655;
+}
+
+.signup-now {
+  margin-top: 40px;
+  color: #768079;
+  font-size: 14px;
+  text-align: center;
+}
+
+.signup-now a {
+  color: #ff4655;
+  text-decoration: none;
+  font-weight: bold;
+}
+
+.signup-now a:hover {
+  text-decoration: underline;
+}
+
+.recaptcha-notice {
+  margin-top: 30px;
+  color: #4a514d;
+  font-size: 11px;
+  text-align: center;
+  line-height: 1.5;
+}

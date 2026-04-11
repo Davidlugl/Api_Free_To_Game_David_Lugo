@@ -70,3 +70,41 @@
 .nav-link:hover::after {
   width: 100%;
 }
+
+.user-menu-web {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-left: 1rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  padding-left: 1rem;
+}
+
+.user-avatar-web {
+  width: 32px;
+  height: 32px;
+  background-color: #007AFF;
+  color: white;
+  border-radius: 4px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: bold;
+}
+
+.logout-button-web {
+  background-color: transparent;
+  color: #b3b3b3;
+  border: 1px solid #b3b3b3;
+  padding: 5px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: all 0.2s ease;
+}
+
+.logout-button-web:hover {
+  background-color: #E50914;
+  border-color: #E50914;
+  color: white;
+}
