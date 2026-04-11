@@ -17,7 +17,7 @@ export default function GameDetail() {
 
   if (error || !game) {
     return (
-      <div className="error-message glass-panel" style={{ marginTop: '2rem' }}>
+      <div className="alert alert-error" style={{ marginTop: '2rem' }}>
         <h2>Error al cargar el juego</h2>
         <p>{error || "Juego no encontrado"}</p>
         <Link to="/" className="btn-primary" style={{ display: 'inline-block', marginTop: '1rem' }}>

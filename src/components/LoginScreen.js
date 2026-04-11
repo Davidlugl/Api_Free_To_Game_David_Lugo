@@ -23,7 +23,7 @@ export default function LoginScreen() {
     if (email === 'admin@mail.com' && password === '123456') {
       login({ name: 'David Santiago', email }, 'token_dummy_jwt');
     } else {
-      Alert.alert('Error', 'Credenciales incorrectas\nUse: admin@mail.com / 123456');
+      Alert.alert('Error', 'Credenciales incorrectas esto no se deberia de mostrar pero es para que entres a la app  solo es de prueba \nUse: admin@mail.com / 123456');
     }
   };
 

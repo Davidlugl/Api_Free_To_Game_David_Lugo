@@ -88,7 +88,7 @@ export default function Home() {
       </section>
 
       {error && (
-        <div className="error-message glass-panel">
+        <div className="alert alert-error">
           <p>⚠️ {error}</p>
         </div>
       )}
