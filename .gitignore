@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Base de datos local (usuarios, sesiones y mensajes)
+server/data
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

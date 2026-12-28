@@ -8,21 +8,21 @@ import {
   TouchableOpacity, 
   FlatList,
   StatusBar,
-  Dimensions
+  Linking,
+  Platform
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useAuthStore } from '../../src/store/useAuthStore';
 import { useGames } from '../../src/hooks/useGames';
 
-const { width } = Dimensions.get('window');
-
-const MovieRow = ({ title, games, loading }) => (
+const MovieRow = ({ title, games, onSelect }) => (
   <View style={styles.rowContainer}>
     <Text style={styles.rowTitle}>{title}</Text>
     <FlatList
       horizontal
       data={games.slice(0, 8)}
       renderItem={({ item }) => (
-        <TouchableOpacity style={styles.posterContainer}>
+        <TouchableOpacity style={styles.posterContainer} onPress={() => onSelect(item)}>
           <Image source={{ uri: item.thumbnail }} style={styles.posterImage} />
         </TouchableOpacity>
       )}
@@ -34,7 +34,9 @@ const MovieRow = ({ title, games, loading }) => (
 
 export default function HomeScreen() {
   const { user, logout } = useAuthStore();
-  const { games, loading } = useGames({ platform: 'all', category: '', sort: 'popularity' });
+  const { games } = useGames({ platform: 'all', category: '', sort: 'popularity' });
+  const router = useRouter();
+  const openGame = (game) => router.push(`/game/${game.id}`);
   
   // Dividir juegos en categorías ficticias para el look de Netflix
   const featuredGame = games[0];
@@ -71,10 +73,13 @@ export default function HomeScreen() {
               <Text style={styles.heroCategory}>{featuredGame.genre} • {featuredGame.platform}</Text>
               
               <View style={styles.buttonRow}>
-                <TouchableOpacity style={styles.playButton}>
+                <TouchableOpacity
+                  style={styles.playButton}
+                  onPress={() => Linking.openURL(featuredGame.game_url)}
+                >
                   <Text style={styles.playButtonText}>▶ Reproducir</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.infoButton}>
+                <TouchableOpacity style={styles.infoButton} onPress={() => openGame(featuredGame)}>
                   <Text style={styles.infoButtonText}>ⓘ Info</Text>
                 </TouchableOpacity>
               </View>
@@ -83,9 +88,9 @@ export default function HomeScreen() {
         )}
 
         <View style={styles.content}>
-          <MovieRow title="Tendencias ahora" games={trendingGames} loading={loading} />
-          <MovieRow title="Juegos de Acción" games={actionGames} loading={loading} />
-          <MovieRow title="Los más populares" games={games.slice(30, 40)} loading={loading} />
+          <MovieRow title="Tendencias ahora" games={trendingGames} onSelect={openGame} />
+          <MovieRow title="Juegos de Acción" games={actionGames} onSelect={openGame} />
+          <MovieRow title="Los más populares" games={games.slice(30, 40)} onSelect={openGame} />
         </View>
       </ScrollView>
     </View>

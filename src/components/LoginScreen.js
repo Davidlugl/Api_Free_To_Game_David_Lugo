@@ -11,19 +11,27 @@ import {
   Platform,
   SafeAreaView
 } from 'react-native';
+import { useRouter } from 'expo-router';
+import { loginUser } from '../services/api';
 import { useAuthStore } from '../store/useAuthStore';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isFocused, setIsFocused] = useState(null);
+  const [loading, setLoading] = useState(false);
   const login = useAuthStore((state) => state.login);
+  const router = useRouter();
 
-  const handleLogin = () => {
-    if (email === 'admin@mail.com' && password === '123456') {
-      login({ name: 'David Santiago', email }, 'token_dummy_jwt');
-    } else {
-      Alert.alert('Error', 'Credenciales incorrectas esto no se deberia de mostrar pero es para que entres a la app  solo es de prueba \nUse: admin@mail.com / 123456');
+  const handleLogin = async () => {
+    setLoading(true);
+    try {
+      const { user, token } = await loginUser({ email, password, remember: true });
+      login(user, token);
+    } catch (error) {
+      const hint = error.status === 401 ? '\nCuenta de prueba: admin@mail.com / 123456' : '';
+      Alert.alert('Error', error.message + hint);
+      setLoading(false);
     }
   };
 
@@ -49,7 +57,8 @@ export default function LoginScreen() {
                   styles.input,
                   isFocused === 'email' && styles.inputFocused
                 ]}
-                placeholder="Email o número de teléfono"
+                placeholder="Email"
+                keyboardType="email-address"
                 placeholderTextColor="#8c8c8c"
                 value={email}
                 onChangeText={setEmail}
@@ -72,13 +81,13 @@ export default function LoginScreen() {
                 secureTextEntry
               />
 
-              <TouchableOpacity style={styles.button} onPress={handleLogin}>
-                <Text style={styles.buttonText}>Iniciar sesión</Text>
+              <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={loading}>
+                <Text style={styles.buttonText}>{loading ? 'Entrando...' : 'Iniciar sesión'}</Text>
               </TouchableOpacity>
 
               <View style={styles.footerLinks}>
                 <Text style={styles.footerText}>¿Primera vez en Api Movie?</Text>
-                <TouchableOpacity>
+                <TouchableOpacity onPress={() => router.push('/register')}>
                   <Text style={styles.linkText}> Suscríbete ahora.</Text>
                 </TouchableOpacity>
               </View>

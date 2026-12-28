@@ -1,15 +1,16 @@
 .login-web-container {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   min-height: 100vh;
+  padding: 100px 20px 40px;
   background-color: #0f1923;
   background-image: linear-gradient(rgba(15, 25, 35, 0.6), rgba(15, 25, 35, 0.8)), url('https://cdn.mos.cms.futurecdn.net/v2/t:0,l:240,cw:1440,ch:1080,q:80,w:1440/9xBT864XC3j5wcZRPgQapa.png');
   background-size: cover;
   background-position: center;
   font-family: 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  overflow: hidden;
 }
 
 .netflix-logo {
@@ -26,7 +27,8 @@
 
 .login-card-web {
   background-color: rgba(15, 25, 35, 0.9);
-  width: 450px;
+  width: 100%;
+  max-width: 450px;
   padding: 60px 68px 50px;
   border-radius: 2px;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -49,19 +51,27 @@
   margin-bottom: 20px;
 }
 
-.input-group input {
+.input-group input,
+.input-group textarea {
   width: 100%;
   padding: 16px 20px;
   background-color: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 0px;
   color: #ece8e1;
+  font-family: inherit;
   font-size: 16px;
   box-sizing: border-box;
   transition: all 0.3s ease;
 }
 
-.input-group input:focus {
+.input-group textarea {
+  display: block;
+  resize: vertical;
+}
+
+.input-group input:focus,
+.input-group textarea:focus {
   background-color: rgba(255, 255, 255, 0.1);
   border-color: #ff4655;
   outline: none;
@@ -83,11 +93,16 @@
   transition: all 0.2s ease;
 }
 
-.login-button-web:hover {
+.login-button-web:hover:not(:disabled) {
   background-color: #ece8e1;
   color: #0f1923;
   transform: translateY(-2px);
   box-shadow: 0 5px 15px rgba(255, 70, 85, 0.4);
+}
+
+.login-button-web:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .help-links {
@@ -132,4 +147,51 @@
   font-size: 11px;
   text-align: center;
   line-height: 1.5;
+}
+
+/* Pantalla de ayuda */
+.help-faq {
+  margin-bottom: 30px;
+  color: #ece8e1;
+  font-size: 14px;
+}
+
+.help-faq details {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 12px 0;
+}
+
+.help-faq summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.help-faq p {
+  margin-top: 8px;
+  color: #a5ada8;
+}
+
+.help-faq a {
+  color: #ff4655;
+}
+
+.help-subtitle {
+  color: #ece8e1;
+  font-size: 18px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 600px) {
+  .netflix-logo {
+    left: 20px;
+    font-size: 26px;
+  }
+
+  .login-card-web {
+    padding: 40px 24px;
+  }
+
+  .login-card-web h1 {
+    font-size: 28px;
+  }
 }

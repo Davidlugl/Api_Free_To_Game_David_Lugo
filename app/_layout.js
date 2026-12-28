@@ -1,23 +1,24 @@
+import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { useAuthStore } from '../src/store/useAuthStore';
-import LoginScreen from '../src/components/LoginScreen'; // Importamos el componente de Netflix
 
 export default function RootLayout() {
-  const { isAuthenticated, _hasHydrated } = useAuthStore();
+  const { _hasHydrated, checkSession } = useAuthStore();
 
-  // 1. Mientras lee los datos de almacenamiento, no muestra nada (puedes poner un loader)
-  if (!_hasHydrated) return null; 
+  // Si la sesión guardada ya no es válida en el backend, se cierra
+  useEffect(() => {
+    if (_hasHydrated) checkSession();
+  }, [_hasHydrated, checkSession]);
 
-  // 2. SI NO ESTÁ AUTENTICADO: Mostramos de entrada el componente de Login
-  // Esto bloquea cualquier otra navegación y es lo primero que verá el usuario.
-  if (!isAuthenticated) {
-    return <LoginScreen />;
-  }
+  // Mientras lee los datos de almacenamiento, no muestra nada (puedes poner un loader)
+  if (!_hasHydrated) return null;
 
-  // 3. SI ESTÁ AUTENTICADO: Cargamos la navegación normal de la app
+  // Cada grupo protege sus rutas: (app) manda al login si no hay sesión
+  // y (auth) manda a la app si ya la hay.
   return (
-    <Stack>
-      <Stack.Screen name="(app)" options={{ headerShown: false }} />
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="(app)" />
+      <Stack.Screen name="(auth)" />
     </Stack>
   );
 }

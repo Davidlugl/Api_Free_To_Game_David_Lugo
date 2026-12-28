@@ -18,7 +18,7 @@ export function useGameDetail(id) {
         if (isMounted) {
           setGame(data);
         }
-      } catch (err) {
+      } catch {
         if (isMounted) {
           setError('No fue posible cargar la información del juego.');
         }

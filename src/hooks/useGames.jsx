@@ -16,7 +16,7 @@ export function useGames(filters) {
         if (isMounted) {
           setGames(data);
         }
-      } catch (err) {
+      } catch {
         if (isMounted) {
           setError('No pudimos cargar los juegos en este momento. Revisa tu conexión.');
         }
