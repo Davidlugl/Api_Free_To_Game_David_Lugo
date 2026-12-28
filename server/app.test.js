@@ -5,6 +5,7 @@ import { after, before, test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { createApp } from './app.js';
 import { createTables, openPool } from './db.js';
+import { createMailer } from './mailer.js';
 
 function openTestDb() {
   const db = new PGlite();
@@ -36,7 +37,7 @@ async function listen(target) {
 }
 
 before(async () => {
-  app = await createApp({ openDb: openTestDb, fetchGames: fakeFetch, admin });
+  app = await createApp({ openDb: openTestDb, fetchGames: fakeFetch, admin, sendSupportEmail: null });
   [server, base] = await listen(app);
 });
 
@@ -190,6 +191,48 @@ test('ayuda: conversación entre el usuario y el administrador', async () => {
   assert.equal((await call('DELETE', path, { token })).status, 403);
   assert.equal((await call('DELETE', path, { token: adminToken })).status, 204);
   assert.deepEqual(await mine(token), []);
+});
+
+test('ayuda: avisa por correo, y si Gmail falla el mensaje se guarda igual', async () => {
+  const env = {
+    GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secreto',
+    GOOGLE_REFRESH_TOKEN: 'refresco', SUPPORT_EMAIL_TO: 'yo@mail.com',
+  };
+  assert.equal(createMailer({ ...env, GOOGLE_REFRESH_TOKEN: '' }), null);
+
+  const calls = [];
+  let gmailWorks = true;
+  const fakeGoogle = async (url, options) => {
+    calls.push({ url, ...options });
+    if (!gmailWorks) return Response.json({ error: 'invalid_grant' }, { status: 400 });
+    return Response.json({ access_token: 'acceso' });
+  };
+  const mailApp = await createApp({
+    openDb: openTestDb, fetchGames: fakeFetch, admin, sendSupportEmail: createMailer(env, fakeGoogle),
+  });
+  const [mailServer, origin] = await listen(mailApp);
+  const name = 'Ana Ñáñez 🎮 con un nombre largo';
+  const body = { name, email: 'ana@mail.com', message: 'No puedo entrar. ¿Qué hago? '.repeat(10).trim(), topic: 'cuenta' };
+  assert.equal((await call('POST', '/support', { body }, origin)).status, 201);
+
+  assert.equal(calls[0].body.get('refresh_token'), 'refresco');
+  assert.equal(calls[1].headers.Authorization, 'Bearer acceso');
+  const mail = Buffer.from(JSON.parse(calls[1].body).raw, 'base64url').toString('utf8');
+  const [head, content] = mail.split('\r\n\r\n');
+  assert.match(head, /^To: yo@mail\.com\r\n/);
+  assert.match(head, /\r\nReply-To: ana@mail\.com$/);
+  const subject = [...head.matchAll(/=\?UTF-8\?B\?(.+?)\?=/g)].map((m) => Buffer.from(m[1], 'base64').toString('utf8'));
+  assert.equal(subject.join(''), `Free To Game - Problema con mi cuenta: mensaje de ${name}`);
+  assert.ok(Buffer.from(content, 'base64').toString('utf8').includes(body.message));
+
+  gmailWorks = false;
+  assert.equal((await call('POST', '/support', { body }, origin)).status, 201);
+  const { token } = (await call('POST', '/auth/login', { body: admin }, origin)).data;
+  assert.equal((await call('GET', '/admin/messages', { token }, origin)).data.length, 2);
+
+  mailServer.closeAllConnections();
+  mailServer.close();
+  await mailApp.close();
 });
 
 test('actualiza la tabla de mensajes antigua sin perder datos', async () => {

@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createTables, openPool } from './db.js';
+import { createMailer } from './mailer.js';
 import { hashPassword, verifyPassword } from './password.js';
 
 const GAMES_API = 'https://www.freetogame.com/api';
@@ -91,6 +92,7 @@ export async function createApp({
   openDb = openPool,
   fetchGames = fetch,
   admin = { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD },
+  sendSupportEmail = createMailer(),
 } = {}) {
   // Se compara contra este hash cuando el email no existe, para tardar lo mismo.
   const dummyHash = await hashPassword(randomBytes(16).toString('hex'));
@@ -299,6 +301,13 @@ export async function createApp({
         'INSERT INTO support_messages (user_id, name, email, message, topic) VALUES ($1, $2, $3, $4, $5)',
         [user?.id ?? null, name, email, message, topic]
       );
+      // Se espera al envío porque Vercel puede parar la función al responder.
+      // Si el correo falla, el mensaje ya está guardado y se ve en la página Mensajes.
+      try {
+        await sendSupportEmail?.({ name, email, message, topic });
+      } catch (error) {
+        console.error(`[api] No se pudo enviar el aviso por correo: ${error.message}`);
+      }
       return [201, { ok: true }];
     },
 
