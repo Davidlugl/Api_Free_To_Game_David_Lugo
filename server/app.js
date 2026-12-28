@@ -1,14 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
-import { openDatabase } from './db.js';
+import { createTables, openPool } from './db.js';
 import { hashPassword, verifyPassword } from './password.js';
 
-const DEFAULT_DB_PATH = fileURLToPath(new URL('./data/app.db', import.meta.url));
 const GAMES_API = 'https://www.freetogame.com/api';
 
-const HOUR = 60 * 60 * 1000;
-const SESSION_SHORT = 12 * HOUR;
-const SESSION_REMEMBER = 30 * 24 * HOUR;
+const HOUR_SECONDS = 60 * 60;
+const SESSION_SHORT = 12 * HOUR_SECONDS;
+const SESSION_REMEMBER = 30 * 24 * HOUR_SECONDS;
 const GAMES_CACHE_TTL = 5 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 200;
 const MAX_BODY_BYTES = 20_000;
@@ -16,6 +14,8 @@ const MAX_LOGIN_FAILURES = 10;
 const LOGIN_FAILURE_WINDOW = 15 * 60 * 1000;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MESSAGE_STATUSES = ['pendiente', 'resuelto'];
+const DB_DOWN_MESSAGE = 'La base de datos no responde. Vuelve a probar en unos segundos.';
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -25,6 +25,7 @@ class HttpError extends Error {
 }
 
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
+const publicUser = ({ name, email, role }) => ({ name, email, role });
 
 function sendJson(res, status, data) {
   res.statusCode = status;
@@ -53,7 +54,8 @@ async function readJson(req) {
 }
 
 function textField(body, key, label, { min = 1, max }) {
-  const value = typeof body[key] === 'string' ? body[key].trim() : '';
+  // PostgreSQL no admite el carácter nulo en los textos.
+  const value = typeof body[key] === 'string' ? body[key].replaceAll('\0', '').trim() : '';
   if (value.length < min) {
     throw new HttpError(400, min > 1 ? `${label}: mínimo ${min} caracteres.` : `${label}: campo obligatorio.`);
   }
@@ -67,49 +69,82 @@ function emailField(body) {
   return email;
 }
 
+function idParam(url) {
+  const id = url.searchParams.get('id') || '';
+  if (!/^\d{1,9}$/.test(id)) throw new HttpError(400, 'ID no válido.');
+  return Number(id);
+}
+
 /**
  * Crea el manejador de la API. Tiene la forma (req, res, next) para poder usarse
  * tanto con node:http (server/index.js) como dentro de Vite (vite.config.js).
  */
 export async function createApp({
-  dbPath = process.env.DB_PATH || DEFAULT_DB_PATH,
+  openDb = openPool,
   fetchGames = fetch,
-  seedDemoUser = process.env.NODE_ENV !== 'production',
+  admin = { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD },
 } = {}) {
-  const db = openDatabase(dbPath);
-
-  const sql = {
-    userByEmail: db.prepare('SELECT * FROM users WHERE email = ?'),
-    insertUser: db.prepare(
-      'INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING'
-    ),
-    insertSession: db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)'),
-    userBySession: db.prepare(`
-      SELECT users.name, users.email FROM sessions
-      JOIN users ON users.id = sessions.user_id
-      WHERE sessions.token_hash = ? AND sessions.expires_at > ?
-    `),
-    deleteSession: db.prepare('DELETE FROM sessions WHERE token_hash = ?'),
-    deleteExpired: db.prepare('DELETE FROM sessions WHERE expires_at <= ?'),
-    insertMessage: db.prepare('INSERT INTO support_messages (name, email, message) VALUES (?, ?, ?)'),
-  };
-
-  // Cuenta de prueba que ya usaba la app. No se crea en producción.
-  if (seedDemoUser && !sql.userByEmail.get('admin@mail.com')) {
-    sql.insertUser.run('David Santiago', 'admin@mail.com', await hashPassword('123456'));
-  }
-
   // Se compara contra este hash cuando el email no existe, para tardar lo mismo.
   const dummyHash = await hashPassword(randomBytes(16).toString('hex'));
   const loginFailures = new Map();
   const gamesCache = new Map();
 
-  function createSession(user, remember) {
-    const now = Date.now();
-    sql.deleteExpired.run(now);
+  async function connect() {
+    const pool = openDb();
+    try {
+      await createTables(pool);
+      await createAdmin(pool);
+    } catch (error) {
+      await pool.end();
+      throw error;
+    }
+    return pool;
+  }
+
+  async function createAdmin(pool) {
+    if (!admin.email || !admin.password) return;
+    if (admin.password.length < 8) {
+      console.warn('[api] ADMIN_PASSWORD necesita al menos 8 caracteres; no se crea el administrador.');
+      return;
+    }
+    await pool.query(
+      `INSERT INTO users (name, email, password_hash, role) VALUES ('Administrador', $1, $2, 'admin')
+       ON CONFLICT (email) DO NOTHING`,
+      [admin.email.trim().toLowerCase(), await hashPassword(admin.password)]
+    );
+  }
+
+  // Si la base de datos no responde, la app arranca igual y se reintenta en la siguiente petición.
+  let poolPromise = null;
+  function getPool() {
+    poolPromise ??= connect().catch((error) => {
+      poolPromise = null;
+      throw error;
+    });
+    return poolPromise;
+  }
+
+  /** Devuelve las filas del resultado. */
+  async function query(sql, params = []) {
+    try {
+      const pool = await getPool();
+      return (await pool.query(sql, params)).rows;
+    } catch (error) {
+      // Los errores de SQL traen "severity"; el resto (y los 57P, servidor apagándose) son de conexión.
+      if (error.severity && !error.code?.startsWith('57P')) throw error;
+      console.warn(`[api] Sin conexión con la base de datos: ${error.message || error.code}`);
+      throw new HttpError(503, DB_DOWN_MESSAGE);
+    }
+  }
+
+  async function createSession(user, remember) {
+    await query('DELETE FROM sessions WHERE expires_at <= now()');
     const token = randomBytes(32).toString('hex');
-    sql.insertSession.run(sha256(token), user.id, now + (remember ? SESSION_REMEMBER : SESSION_SHORT));
-    return { user: { name: user.name, email: user.email }, token };
+    await query(
+      'INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + make_interval(secs => $3))',
+      [sha256(token), user.id, remember ? SESSION_REMEMBER : SESSION_SHORT]
+    );
+    return { user: publicUser(user), token };
   }
 
   function tokenHash(req) {
@@ -118,9 +153,25 @@ export async function createApp({
     return sha256(token);
   }
 
+  async function requireUser(req) {
+    const [user] = await query(
+      `SELECT users.id, users.name, users.email, users.role FROM sessions
+       JOIN users ON users.id = sessions.user_id
+       WHERE sessions.token_hash = $1 AND sessions.expires_at > now()`,
+      [tokenHash(req)]
+    );
+    if (!user) throw new HttpError(401, 'Tu sesión ha caducado.');
+    return user;
+  }
+
+  async function requireAdmin(req) {
+    const user = await requireUser(req);
+    if (user.role !== 'admin') throw new HttpError(403, 'No tienes permiso para ver esto.');
+  }
+
   async function proxyGames(path, params) {
-    const query = params.toString();
-    const url = `${GAMES_API}/${path}${query ? `?${query}` : ''}`;
+    const search = params.toString();
+    const url = `${GAMES_API}/${path}${search ? `?${search}` : ''}`;
     const cached = gamesCache.get(url);
     if (cached && cached.expires > Date.now()) return cached.data;
 
@@ -147,6 +198,8 @@ export async function createApp({
     return data;
   }
 
+  const getGame = (id) => proxyGames('game', new URLSearchParams({ id }));
+
   const routes = {
     'POST /api/auth/register': async ({ req }) => {
       const body = await readJson(req);
@@ -156,9 +209,14 @@ export async function createApp({
       if (password.length < 8) throw new HttpError(400, 'La contraseña debe tener al menos 8 caracteres.');
       if (password.length > 128) throw new HttpError(400, 'La contraseña admite como máximo 128 caracteres.');
 
-      const { changes } = sql.insertUser.run(name, email, await hashPassword(password));
-      if (!changes) throw new HttpError(409, 'Ya existe una cuenta con ese email.');
-      return [201, createSession(sql.userByEmail.get(email), true)];
+      const passwordHash = await hashPassword(password);
+      const [user] = await query(
+        `INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3)
+         ON CONFLICT (email) DO NOTHING RETURNING id, name, email, role`,
+        [name, email, passwordHash]
+      );
+      if (!user) throw new HttpError(409, 'Ya existe una cuenta con ese email.');
+      return [201, await createSession(user, true)];
     },
 
     'POST /api/auth/login': async ({ req }) => {
@@ -174,7 +232,7 @@ export async function createApp({
         throw new HttpError(429, 'Demasiados intentos. Espera unos minutos y vuelve a probar.');
       }
 
-      const user = sql.userByEmail.get(email);
+      const [user] = await query('SELECT * FROM users WHERE email = $1', [email]);
       const valid = await verifyPassword(password, user?.password_hash ?? dummyHash);
       if (!user || !valid) {
         failures.count += 1;
@@ -182,27 +240,71 @@ export async function createApp({
         throw new HttpError(401, 'Email o contraseña incorrectos.');
       }
       loginFailures.delete(failureKey);
-      return [200, createSession(user, body.remember === true)];
+      return [200, await createSession(user, body.remember === true)];
     },
 
-    'GET /api/auth/me': async ({ req }) => {
-      const user = sql.userBySession.get(tokenHash(req), Date.now());
-      if (!user) throw new HttpError(401, 'Tu sesión ha caducado.');
-      return [200, { user }];
-    },
+    'GET /api/auth/me': async ({ req }) => [200, { user: publicUser(await requireUser(req)) }],
 
     'POST /api/auth/logout': async ({ req }) => {
-      sql.deleteSession.run(tokenHash(req));
+      await query('DELETE FROM sessions WHERE token_hash = $1', [tokenHash(req)]);
+      return [204];
+    },
+
+    'GET /api/favorites': async ({ req }) => {
+      const user = await requireUser(req);
+      return [200, await query(
+        `SELECT game_id AS id, title, thumbnail FROM favorites
+         WHERE user_id = $1 ORDER BY created_at DESC, game_id DESC`,
+        [user.id]
+      )];
+    },
+
+    'POST /api/favorites': async ({ req, url }) => {
+      const user = await requireUser(req);
+      // El título y la imagen salen de FreeToGame, no de lo que envíe el navegador.
+      const { id, title, thumbnail } = await getGame(idParam(url));
+      await query(
+        `INSERT INTO favorites (user_id, game_id, title, thumbnail) VALUES ($1, $2, $3, $4)
+         ON CONFLICT DO NOTHING`,
+        [user.id, id, title, thumbnail]
+      );
+      return [201, { id, title, thumbnail }];
+    },
+
+    'DELETE /api/favorites': async ({ req, url }) => {
+      const user = await requireUser(req);
+      await query('DELETE FROM favorites WHERE user_id = $1 AND game_id = $2', [user.id, idParam(url)]);
       return [204];
     },
 
     'POST /api/support': async ({ req }) => {
+      const user = req.headers.authorization ? await requireUser(req) : null;
       const body = await readJson(req);
       const name = textField(body, 'name', 'Nombre', { max: 60 });
       const email = emailField(body);
       const message = textField(body, 'message', 'Mensaje', { min: 10, max: 2000 });
-      sql.insertMessage.run(name, email, message);
+      await query(
+        'INSERT INTO support_messages (user_id, name, email, message) VALUES ($1, $2, $3, $4)',
+        [user?.id ?? null, name, email, message]
+      );
       return [201, { ok: true }];
+    },
+
+    'GET /api/admin/messages': async ({ req }) => {
+      await requireAdmin(req);
+      return [200, await query(
+        `SELECT id, name, email, message, status, created_at FROM support_messages
+         ORDER BY status = 'resuelto', id DESC LIMIT 200`
+      )];
+    },
+
+    'PATCH /api/admin/messages': async ({ req, url }) => {
+      await requireAdmin(req);
+      const id = idParam(url);
+      const { status } = await readJson(req);
+      if (!MESSAGE_STATUSES.includes(status)) throw new HttpError(400, 'Estado no válido.');
+      await query('UPDATE support_messages SET status = $1 WHERE id = $2', [status, id]);
+      return [204];
     },
 
     'GET /api/games': async ({ url }) => {
@@ -214,12 +316,14 @@ export async function createApp({
       return [200, await proxyGames('games', params)];
     },
 
-    'GET /api/game': async ({ url }) => {
-      const id = url.searchParams.get('id') || '';
-      if (!/^\d+$/.test(id)) throw new HttpError(400, 'ID de juego no válido.');
-      return [200, await proxyGames('game', new URLSearchParams({ id }))];
-    },
+    'GET /api/game': async ({ url }) => [200, await getGame(idParam(url))],
   };
+
+  function toHttpError(error) {
+    if (error instanceof HttpError) return error;
+    console.error('[api]', error);
+    return new HttpError(500, 'Error interno del servidor.');
+  }
 
   async function handler(req, res, next) {
     const url = new URL(req.url, 'http://localhost');
@@ -232,12 +336,21 @@ export async function createApp({
       const [status, data] = await route({ req, url });
       sendJson(res, status, data);
     } catch (error) {
-      if (!(error instanceof HttpError)) console.error('[api]', error);
-      sendJson(res, error.status ?? 500, {
-        error: error instanceof HttpError ? error.message : 'Error interno del servidor.',
-      });
+      const { status, message } = toHttpError(error);
+      sendJson(res, status, { error: message });
     }
   }
 
-  return { handler, close: () => db.close() };
+  try {
+    await getPool();
+  } catch (error) {
+    console.warn(`[api] Sin conexión con la base de datos: ${error.message || error.code}`);
+  }
+
+  const close = async () => {
+    const pool = await poolPromise?.catch(() => null);
+    await pool?.end();
+  };
+
+  return { handler, close };
 }

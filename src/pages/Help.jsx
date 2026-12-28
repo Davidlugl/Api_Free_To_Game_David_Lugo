@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import AuthCard from '../components/AuthCard';
 import { sendSupportMessage } from '../services/api';
-
-const EMPTY_FORM = { name: '', email: '', message: '' };
+import { useAuthStore } from '../store/useAuthStore';
 
 export default function Help() {
-  const [form, setForm] = useState(EMPTY_FORM);
+  const { user, token } = useAuthStore();
+  const emptyForm = { name: user?.name ?? '', email: user?.email ?? '', message: '' };
+  const [form, setForm] = useState(emptyForm);
   const [status, setStatus] = useState({ text: '', type: '' });
   const [loading, setLoading] = useState(false);
 
@@ -17,8 +18,8 @@ export default function Help() {
     setLoading(true);
     setStatus({ text: '', type: '' });
     try {
-      await sendSupportMessage(form);
-      setForm(EMPTY_FORM);
+      await sendSupportMessage(form, token);
+      setForm(emptyForm);
       setStatus({ text: 'Hemos recibido tu mensaje. ¡Gracias!', type: 'success' });
     } catch (error) {
       setStatus({ text: error.message, type: 'error' });
@@ -28,7 +29,7 @@ export default function Help() {
   };
 
   return (
-    <AuthCard title="Ayuda" message={status}>
+    <AuthCard title="Ayuda" message={status} embedded={Boolean(user)}>
       <div className="help-faq">
         <details>
           <summary>¿Cómo creo una cuenta?</summary>
@@ -94,7 +95,7 @@ export default function Help() {
       </form>
 
       <div className="signup-now">
-        <Link to="/">← Volver a iniciar sesión</Link>
+        <Link to="/">{user ? '← Volver a los juegos' : '← Volver a iniciar sesión'}</Link>
       </div>
     </AuthCard>
   );

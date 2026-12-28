@@ -1,36 +1,53 @@
+// Usa un PostgreSQL en memoria (PGlite): no toca la base de datos de Neon.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
+import { PGlite } from '@electric-sql/pglite';
 import { createApp } from './app.js';
+import { openPool } from './db.js';
 
+function openTestDb() {
+  const db = new PGlite();
+  return { query: (sql, params) => db.query(sql, params), end: () => db.close() };
+}
+
+const admin = { email: 'Admin@Test.com', password: 'clave-de-admin' };
+const upstreamCalls = [];
 let app;
 let server;
 let base;
-const upstreamCalls = [];
 
 const fakeFetch = async (url) => {
   upstreamCalls.push(url);
   if (url.includes('category=vacia')) return new Response('{}', { status: 404 });
   if (url.includes('/game?id=999')) return new Response('{}', { status: 404 });
   if (url.includes('category=caida')) throw new Error('sin red');
+  if (url.includes('/game?id=')) {
+    const id = Number(url.split('id=')[1]);
+    return Response.json({ id, title: `Juego ${id}`, thumbnail: `https://img.test/${id}.jpg` });
+  }
   return Response.json([{ id: 1, title: 'Juego' }]);
 };
 
+async function listen(target) {
+  const httpServer = createServer((req, res) => target.handler(req, res));
+  await new Promise((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
+  return [httpServer, `http://127.0.0.1:${httpServer.address().port}/api`];
+}
+
 before(async () => {
-  app = await createApp({ dbPath: ':memory:', fetchGames: fakeFetch, seedDemoUser: true });
-  server = createServer((req, res) => app.handler(req, res));
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  base = `http://127.0.0.1:${server.address().port}/api`;
+  app = await createApp({ openDb: openTestDb, fetchGames: fakeFetch, admin });
+  [server, base] = await listen(app);
 });
 
-after(() => {
+after(async () => {
   server.closeAllConnections();
   server.close();
-  app.close();
+  await app.close();
 });
 
-async function call(method, path, { body, token } = {}) {
-  const response = await fetch(base + path, {
+async function call(method, path, { body, token } = {}, origin = base) {
+  const response = await fetch(origin + path, {
     method,
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
@@ -39,26 +56,26 @@ async function call(method, path, { body, token } = {}) {
   return { status: response.status, data: text ? JSON.parse(text) : null };
 }
 
+async function newUser(name) {
+  const body = { name, email: `${name}@mail.com`, password: 'clave-de-prueba' };
+  return (await call('POST', '/auth/register', { body })).data.token;
+}
+
 test('registro, sesión y cierre de sesión', async () => {
-  const body = { name: 'Ana', email: 'Ana@Mail.com', password: 'clave-de-prueba' };
+  const body = { name: 'Ana Ñáñez 🎮', email: 'Ana@Mail.com', password: 'clave-de-prueba' };
   const created = await call('POST', '/auth/register', { body });
   assert.equal(created.status, 201);
-  assert.deepEqual(created.data.user, { name: 'Ana', email: 'ana@mail.com' });
+  assert.deepEqual(created.data.user, { name: 'Ana Ñáñez 🎮', email: 'ana@mail.com', role: 'user' });
 
   assert.equal((await call('POST', '/auth/register', { body })).status, 409);
 
   const { token } = created.data;
-  assert.equal((await call('GET', '/auth/me', { token })).data.user.name, 'Ana');
+  assert.equal((await call('GET', '/auth/me', { token })).data.user.name, 'Ana Ñáñez 🎮');
   assert.equal((await call('POST', '/auth/logout', { token })).status, 204);
   assert.equal((await call('GET', '/auth/me', { token })).status, 401);
 
   const login = await call('POST', '/auth/login', { body: { ...body, remember: true } });
   assert.equal(login.status, 200);
-});
-
-test('la cuenta de prueba sigue funcionando', async () => {
-  const body = { email: 'admin@mail.com', password: '123456' };
-  assert.equal((await call('POST', '/auth/login', { body })).status, 200);
 });
 
 test('rechaza tokens falsos y datos no válidos', async () => {
@@ -73,6 +90,11 @@ test('rechaza tokens falsos y datos no válidos', async () => {
   assert.equal((await call('GET', '/no-existe')).status, 404);
 });
 
+test('nadie puede registrarse como administrador', async () => {
+  const body = { name: 'Eva', email: 'eva@mail.com', password: 'clave-de-prueba', role: 'admin' };
+  assert.equal((await call('POST', '/auth/register', { body })).data.user.role, 'user');
+});
+
 test('bloquea tras demasiados intentos fallidos', async () => {
   const body = { email: 'nadie@mail.com', password: 'mal' };
   for (let i = 0; i < 10; i++) {
@@ -81,14 +103,52 @@ test('bloquea tras demasiados intentos fallidos', async () => {
   assert.equal((await call('POST', '/auth/login', { body })).status, 429);
 });
 
-test('guarda mensajes de ayuda', async () => {
+test('favoritos: cada usuario ve solo los suyos', async () => {
+  const one = await newUser('uno');
+  const two = await newUser('dos');
+  assert.equal((await call('GET', '/favorites')).status, 401);
+  assert.equal((await call('POST', '/favorites?id=7', { token: one })).status, 201);
+  assert.equal((await call('POST', '/favorites?id=7', { token: one })).status, 201);
+  assert.equal((await call('POST', '/favorites?id=999', { token: one })).status, 404);
+  assert.deepEqual((await call('GET', '/favorites', { token: one })).data, [
+    { id: 7, title: 'Juego 7', thumbnail: 'https://img.test/7.jpg' },
+  ]);
+
+  assert.deepEqual((await call('GET', '/favorites', { token: two })).data, []);
+  assert.equal((await call('DELETE', '/favorites?id=7', { token: two })).status, 204);
+  assert.equal((await call('GET', '/favorites', { token: one })).data.length, 1);
+  assert.equal((await call('DELETE', '/favorites?id=7', { token: one })).status, 204);
+  assert.deepEqual((await call('GET', '/favorites', { token: one })).data, []);
+});
+
+test('ayuda: se guarda el mensaje y solo el administrador lo gestiona', async () => {
+  const token = await newUser('tres');
   const body = { name: 'Ana', email: 'ana@mail.com', message: 'No puedo entrar en mi cuenta' };
   assert.equal((await call('POST', '/support', { body })).status, 201);
+  assert.equal((await call('POST', '/support', { body, token })).status, 201);
   assert.equal((await call('POST', '/support', { body: { ...body, message: 'hola' } })).status, 400);
+
+  assert.equal((await call('GET', '/admin/messages')).status, 401);
+  assert.equal((await call('GET', '/admin/messages', { token })).status, 403);
+
+  const adminToken = (await call('POST', '/auth/login', { body: admin })).data.token;
+  const { data } = await call('GET', '/admin/messages', { token: adminToken });
+  assert.equal(data.length, 2);
+  assert.equal(data[0].status, 'pendiente');
+
+  const path = `/admin/messages?id=${data[0].id}`;
+  const resolved = { status: 'resuelto' };
+  assert.equal((await call('PATCH', path, { token, body: resolved })).status, 403);
+  assert.equal((await call('PATCH', path, { token: adminToken, body: { status: 'otro' } })).status, 400);
+  assert.equal((await call('PATCH', path, { token: adminToken, body: resolved })).status, 204);
+  const updated = (await call('GET', '/admin/messages', { token: adminToken })).data;
+  assert.equal(updated.at(-1).id, data[0].id);
+  assert.equal(updated.at(-1).status, 'resuelto');
 });
 
 test('juegos: reenvía filtros, usa caché y trata los errores', async () => {
   const path = '/games?platform=pc&sort-by=popularity&otro=x';
+  upstreamCalls.length = 0;
   assert.equal((await call('GET', path)).data[0].title, 'Juego');
   await call('GET', path);
   assert.deepEqual(upstreamCalls, [
@@ -98,4 +158,15 @@ test('juegos: reenvía filtros, usa caché y trata los errores', async () => {
   assert.equal((await call('GET', '/games?category=caida')).status, 502);
   assert.equal((await call('GET', '/game?id=999')).status, 404);
   assert.equal((await call('GET', '/game?id=abc')).status, 400);
+});
+
+test('sin base de datos avisa, y los juegos siguen funcionando', async () => {
+  const openDb = () => openPool('postgresql://nadie:x@127.0.0.1:1/nada');
+  const offline = await createApp({ openDb, fetchGames: fakeFetch, admin });
+  const [offlineServer, origin] = await listen(offline);
+  assert.equal((await call('POST', '/auth/login', { body: admin }, origin)).status, 503);
+  assert.equal((await call('GET', '/games', {}, origin)).status, 200);
+  offlineServer.closeAllConnections();
+  offlineServer.close();
+  await offline.close();
 });

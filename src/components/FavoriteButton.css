@@ -1,0 +1,38 @@
+.favorite-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: rgba(10, 10, 15, 0.75);
+  color: white;
+  font-size: 1.4rem;
+  line-height: 1;
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.favorite-btn:hover:not(:disabled) {
+  transform: scale(1.1);
+}
+
+.favorite-btn:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
+}
+
+.favorite-btn:disabled {
+  opacity: 0.6;
+}
+
+.favorite-btn.is-favorite {
+  color: #ff4655;
+}
+
+.game-card-wrap {
+  position: relative;
+  height: 100%;
+}
+
+.game-card-wrap > .favorite-btn {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+}

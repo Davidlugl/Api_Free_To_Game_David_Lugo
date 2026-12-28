@@ -67,6 +67,21 @@ export const getCurrentUser = (token) => request('/auth/me', { token });
 
 export const logoutUser = (token) => request('/auth/logout', { method: 'POST', token });
 
-/** Envía un mensaje desde la pantalla de ayuda */
-export const sendSupportMessage = (data) =>
-  request('/support', { method: 'POST', body: data });
+/** Favoritos del usuario: { id, title, thumbnail } */
+export const getFavorites = (token) => request('/favorites', { token });
+
+export const addFavorite = (id, token) =>
+  request(`/favorites?id=${id}`, { method: 'POST', token });
+
+export const removeFavorite = (id, token) =>
+  request(`/favorites?id=${id}`, { method: 'DELETE', token });
+
+/** Envía un mensaje desde la pantalla de ayuda (con o sin sesión) */
+export const sendSupportMessage = (data, token) =>
+  request('/support', { method: 'POST', body: data, token });
+
+/** Mensajes de ayuda: solo para administradores */
+export const getSupportMessages = (token) => request('/admin/messages', { token });
+
+export const setMessageStatus = (id, status, token) =>
+  request(`/admin/messages?id=${id}`, { method: 'PATCH', body: { status }, token });

@@ -1,0 +1,49 @@
+.admin-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.admin-empty,
+.admin-date {
+  color: var(--text-secondary);
+}
+
+.admin-date {
+  font-size: 0.8rem;
+}
+
+.admin-message {
+  padding: 1.5rem;
+}
+
+.admin-message header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.admin-message a {
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.admin-message p {
+  margin: 1rem 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-status {
+  padding: 0.2rem 0.7rem;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #0a0a0f;
+  background-color: var(--warning);
+}
+
+.admin-status.resuelto {
+  background-color: var(--success);
+}

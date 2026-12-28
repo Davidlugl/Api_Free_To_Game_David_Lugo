@@ -1,36 +1,61 @@
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import pg from 'pg';
 
-/** Abre la base de datos y crea las tablas si todavía no existen. */
-export function openDatabase(path) {
-  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+// La cadena de conexión de Neon se guarda en .env (ver .env.example).
+try {
+  process.loadEnvFile();
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+}
 
-  const db = new DatabaseSync(path);
-  db.exec(`
-    PRAGMA foreign_keys = ON;
+const TABLES = [
+  `CREATE TABLE IF NOT EXISTS users (
+    id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name          VARCHAR(60) NOT NULL,
+    email         VARCHAR(254) NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role          TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
+  `CREATE TABLE IF NOT EXISTS sessions (
+    token_hash CHAR(64) PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL
+  )`,
+  'CREATE INDEX IF NOT EXISTS sessions_expires_at ON sessions (expires_at)',
+  `CREATE TABLE IF NOT EXISTS favorites (
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    game_id    INTEGER NOT NULL,
+    title      TEXT NOT NULL,
+    thumbnail  TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, game_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS support_messages (
+    id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    name       VARCHAR(60) NOT NULL,
+    email      VARCHAR(254) NOT NULL,
+    message    TEXT NOT NULL,
+    status     TEXT NOT NULL DEFAULT 'pendiente' CHECK (status IN ('pendiente', 'resuelto')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
+];
 
-    CREATE TABLE IF NOT EXISTS users (
-      id            INTEGER PRIMARY KEY,
-      name          TEXT NOT NULL,
-      email         TEXT NOT NULL UNIQUE,
-      password_hash TEXT NOT NULL,
-      created_at    TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-    );
+/** Crea las tablas que falten. */
+export async function createTables(db) {
+  for (const statement of TABLES) await db.query(statement);
+}
 
-    CREATE TABLE IF NOT EXISTS sessions (
-      token_hash TEXT PRIMARY KEY,
-      user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      expires_at INTEGER NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS support_messages (
-      id         INTEGER PRIMARY KEY,
-      name       TEXT NOT NULL,
-      email      TEXT NOT NULL,
-      message    TEXT NOT NULL,
-      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-    );
-  `);
-  return db;
+/** Devuelve el pool de conexiones a PostgreSQL. */
+export function openPool(connectionString = process.env.DATABASE_URL) {
+  if (!connectionString) throw new Error('falta DATABASE_URL en el archivo .env');
+  const pool = new pg.Pool({
+    // Con "require", pg avisa de un cambio futuro; "verify-full" es lo que ya hace hoy.
+    connectionString: connectionString.replace('sslmode=require', 'sslmode=verify-full'),
+    max: 5,
+    connectionTimeoutMillis: 15_000,
+  });
+  // Neon cierra las conexiones cuando se suspende; sin esto, Node se detendría.
+  pool.on('error', (error) => console.warn(`[api] Conexión cerrada: ${error.message}`));
+  return pool;
 }

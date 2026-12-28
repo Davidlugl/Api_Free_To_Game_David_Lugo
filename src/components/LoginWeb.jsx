@@ -20,8 +20,7 @@ export default function LoginWeb() {
       const { user, token } = await loginUser({ email, password, remember });
       login(user, token, remember);
     } catch (error) {
-      const hint = error.status === 401 ? ' Cuenta de prueba: admin@mail.com / 123456' : '';
-      setMessage({ text: error.message + hint, type: 'error' });
+      setMessage({ text: error.message, type: 'error' });
       setLoading(false);
     }
   };

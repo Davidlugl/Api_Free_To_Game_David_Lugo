@@ -1,11 +1,14 @@
 import { Link } from 'react-router-dom';
 import './LoginWeb.css';
 
-/** Marco común de las pantallas sin sesión: login, registro y ayuda */
-export default function AuthCard({ title, message, children }) {
+/**
+ * Tarjeta común de login, registro y ayuda.
+ * Con `embedded` va dentro de la app (con cabecera), sin logo ni fondo propios.
+ */
+export default function AuthCard({ title, message, embedded = false, children }) {
   return (
-    <div className="login-web-container">
-      <Link to="/" className="netflix-logo">FreeToGame</Link>
+    <div className={embedded ? 'login-web-embedded' : 'login-web-container'}>
+      {!embedded && <Link to="/" className="netflix-logo">FreeToGame</Link>}
 
       <div className="login-card-web">
         <h1>{title}</h1>

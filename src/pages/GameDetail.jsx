@@ -1,5 +1,6 @@
 import { useParams, Link } from 'react-router-dom';
 import { useGameDetail } from '../hooks/useGameDetail';
+import FavoriteButton from '../components/FavoriteButton';
 import './GameDetail.css';
 
 export default function GameDetail() {
@@ -40,7 +41,7 @@ export default function GameDetail() {
         <div className="game-detail-info">
           <h1 className="game-detail-title">{game.title}</h1>
           <div className="game-status">
-            <span className="status-badge">{game.status}</span>
+            <span className="status-badge">{game.status}</span>{' '}<FavoriteButton game={game} />
           </div>
           <p className="game-detail-desc">{game.short_description}</p>
 

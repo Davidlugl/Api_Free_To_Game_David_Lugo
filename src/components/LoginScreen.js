@@ -29,8 +29,7 @@ export default function LoginScreen() {
       const { user, token } = await loginUser({ email, password, remember: true });
       login(user, token);
     } catch (error) {
-      const hint = error.status === 401 ? '\nCuenta de prueba: admin@mail.com / 123456' : '';
-      Alert.alert('Error', error.message + hint);
+      Alert.alert('Error', error.message);
       setLoading(false);
     }
   };

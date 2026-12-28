@@ -11,11 +11,14 @@ export default function Header() {
         <Link to="/" className="logo">
           <span className="logo-text">API <span className="accent">MOVIE</span></span>
         </Link>
-        
+
         <nav className="main-nav">
           <Link to="/" className="nav-link">Inicio</Link>
+          <Link to="/favoritos" className="nav-link">Favoritos</Link>
+          <Link to="/ayuda" className="nav-link">Ayuda</Link>
+          {user?.role === 'admin' && <Link to="/admin/mensajes" className="nav-link">Mensajes</Link>}
           <a href="https://www.freetogame.com/api-doc" target="_blank" rel="noreferrer" className="nav-link">Docs API</a>
-          
+
           <div className="user-menu-web">
             <div className="user-avatar-web">
                {user?.name?.[0] || 'U'}
