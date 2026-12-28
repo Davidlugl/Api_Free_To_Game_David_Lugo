@@ -95,6 +95,8 @@ export default function Register() {
 
       <div className="signup-now">
         ¿Ya tienes cuenta? <Link to="/">Inicia sesión.</Link>
+        {' · '}
+        <Link to="/privacidad">Privacidad</Link>
       </div>
     </AuthCard>
   );

@@ -137,6 +137,8 @@ export default function Help() {
 
       <div className="signup-now">
         <Link to="/">{user ? '← Volver a los juegos' : '← Volver a iniciar sesión'}</Link>
+        {' · '}
+        <Link to="/privacidad">Privacidad</Link>
       </div>
     </AuthCard>
   );

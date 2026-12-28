@@ -70,6 +70,8 @@ export default function LoginWeb() {
 
       <div className="signup-now">
         ¿Primera vez en Free To Game? <Link to="/registro">Suscríbete ahora.</Link>
+        {' · '}
+        <Link to="/privacidad">Privacidad</Link>
       </div>
 
       <p className="recaptcha-notice">

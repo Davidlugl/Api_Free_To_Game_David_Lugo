@@ -9,7 +9,8 @@ const Favorites = React.lazy(() => import('../pages/Favorites'));
 const AdminMessages = React.lazy(() => import('../pages/AdminMessages'));
 const Register = React.lazy(() => import('../pages/Register'));
 const Help = React.lazy(() => import('../pages/Help'));
-const NotFound = React.lazy(() => import('../pages/NotFound'));
+const Privacy = React.lazy(() => import('../pages/Privacy'));
+const NotFound =React.lazy(() => import('../pages/NotFound'));
 
 // Sin sesión: cualquier otra ruta muestra el login y, al entrar, se conserva la URL pedida
 export function GuestRoutes() {
@@ -17,6 +18,7 @@ export function GuestRoutes() {
     <Routes>
       <Route path="/registro" element={<Register />} />
       <Route path="/ayuda" element={<Help />} />
+      <Route path="/privacidad" element={<Privacy />} />
       <Route path="*" element={<LoginWeb />} />
     </Routes>
   );
@@ -32,7 +34,8 @@ export default function AppRoutes() {
       <Route path="/game/:id" element={<GameDetail />} />
       <Route path="/favoritos" element={<Favorites />} />
       <Route path="/ayuda" element={<Help />} />
-      {isAdmin && <Route path="/admin/mensajes" element={<AdminMessages />} />}
+      <Route path="/privacidad" element={<Privacy />} />
+      {isAdmin &&<Route path="/admin/mensajes" element={<AdminMessages />} />}
       <Route path="/registro" element={<Navigate to="/" replace />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
