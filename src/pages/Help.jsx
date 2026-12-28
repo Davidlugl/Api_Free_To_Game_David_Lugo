@@ -1,15 +1,40 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AuthCard from '../components/AuthCard';
-import { sendSupportMessage } from '../services/api';
+import MyMessages from '../components/MyMessages';
+import { TOPICS } from '../constants/support';
+import { getMySupportMessages, replyToSupport, sendSupportMessage } from '../services/api';
 import { useAuthStore } from '../store/useAuthStore';
 
 export default function Help() {
   const { user, token } = useAuthStore();
-  const emptyForm = { name: user?.name ?? '', email: user?.email ?? '', message: '' };
+  const emptyForm = { name: user?.name ?? '', email: user?.email ?? '', topic: '', message: '' };
   const [form, setForm] = useState(emptyForm);
   const [status, setStatus] = useState({ text: '', type: '' });
   const [loading, setLoading] = useState(false);
+  const [messages, setMessages] = useState([]);
+  const [sentCount, setSentCount] = useState(0);
+
+  // Se vuelve a cargar después de enviar un mensaje nuevo
+  useEffect(() => {
+    if (!token) return undefined;
+    let isMounted = true;
+    getMySupportMessages(token)
+      .then((data) => isMounted && setMessages(data))
+      .catch((error) => isMounted && setStatus({ text: error.message, type: 'error' }));
+    return () => {
+      isMounted = false;
+    };
+  }, [token, sentCount]);
+
+  const handleReply = async (id, text) => {
+    const reply = await replyToSupport(id, text, token);
+    setMessages((current) =>
+      current.map((item) =>
+        item.id === id ? { ...item, status: 'pendiente', replies: [...item.replies, reply] } : item
+      )
+    );
+  };
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -20,7 +45,13 @@ export default function Help() {
     try {
       await sendSupportMessage(form, token);
       setForm(emptyForm);
-      setStatus({ text: 'Hemos recibido tu mensaje. ¡Gracias!', type: 'success' });
+      setSentCount((count) => count + 1);
+      setStatus({
+        text: user
+          ? 'Hemos recibido tu mensaje. Verás la respuesta aquí, en «Mis mensajes».'
+          : 'Hemos recibido tu mensaje. Te responderemos por correo.',
+        type: 'success',
+      });
     } catch (error) {
       setStatus({ text: error.message, type: 'error' });
     } finally {
@@ -49,6 +80,8 @@ export default function Help() {
         </details>
       </div>
 
+      {messages.length > 0 && <MyMessages messages={messages} onReply={handleReply} />}
+
       <h2 className="help-subtitle">Escríbenos</h2>
       <form onSubmit={handleSubmit}>
         <div className="input-group">
@@ -75,6 +108,14 @@ export default function Help() {
             value={form.email}
             onChange={handleChange}
           />
+        </div>
+        <div className="input-group">
+          <select name="topic" required aria-label="Motivo" value={form.topic} onChange={handleChange}>
+            <option value="" disabled>Elige un motivo</option>
+            {Object.entries(TOPICS).map(([key, label]) => (
+              <option key={key} value={key}>{label}</option>
+            ))}
+          </select>
         </div>
         <div className="input-group">
           <textarea

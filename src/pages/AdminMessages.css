@@ -29,21 +29,36 @@
   overflow-wrap: anywhere;
 }
 
-.admin-message p {
+.admin-message > p {
   margin: 1rem 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.admin-status {
-  padding: 0.2rem 0.7rem;
-  border-radius: 20px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: #0a0a0f;
-  background-color: var(--warning);
+.admin-filters,
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
 }
 
-.admin-status.resuelto {
-  background-color: var(--success);
+.admin-actions label {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.admin-actions select {
+  margin-left: 0.5rem;
+  padding: 0.35rem 0.6rem;
+  font: inherit;
+  color: var(--text-primary);
+  background-color: var(--bg-secondary);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--btn-radius);
+}
+
+.admin-message .admin-mail {
+  color: #a5b4fc;
+  text-decoration: underline;
 }

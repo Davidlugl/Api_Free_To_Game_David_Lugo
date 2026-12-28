@@ -14,7 +14,15 @@ const MAX_LOGIN_FAILURES = 10;
 const LOGIN_FAILURE_WINDOW = 15 * 60 * 1000;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MESSAGE_STATUSES = ['pendiente', 'resuelto'];
+// Los textos que ve la gente están en src/constants/support.js
+const MESSAGE_STATUSES = ['pendiente', 'en_proceso', 'respondido', 'resuelto'];
+const MESSAGE_TOPICS = ['cuenta', 'juego', 'error', 'sugerencia', 'otro'];
+const REPLIES_COLUMN = `COALESCE((
+  SELECT json_agg(json_build_object(
+    'id', r.id, 'from_admin', r.from_admin, 'body', r.body, 'created_at', r.created_at
+  ) ORDER BY r.id)
+  FROM support_replies r WHERE r.message_id = m.id
+), '[]') AS replies`;
 const DB_DOWN_MESSAGE = 'La base de datos no responde. Vuelve a probar en unos segundos.';
 
 class HttpError extends Error {
@@ -285,19 +293,70 @@ export async function createApp({
       const name = textField(body, 'name', 'Nombre', { max: 60 });
       const email = emailField(body);
       const message = textField(body, 'message', 'Mensaje', { min: 10, max: 2000 });
+      const topic = body.topic ?? 'otro';
+      if (!MESSAGE_TOPICS.includes(topic)) throw new HttpError(400, 'Motivo no válido.');
       await query(
-        'INSERT INTO support_messages (user_id, name, email, message) VALUES ($1, $2, $3, $4)',
-        [user?.id ?? null, name, email, message]
+        'INSERT INTO support_messages (user_id, name, email, message, topic) VALUES ($1, $2, $3, $4, $5)',
+        [user?.id ?? null, name, email, message, topic]
       );
       return [201, { ok: true }];
+    },
+
+    // Mensajes propios, con sus respuestas
+    'GET /api/support': async ({ req }) => {
+      const user = await requireUser(req);
+      return [200, await query(
+        `SELECT m.id, m.message, m.topic, m.status, m.created_at, ${REPLIES_COLUMN}
+         FROM support_messages m WHERE m.user_id = $1 ORDER BY m.id DESC LIMIT 50`,
+        [user.id]
+      )];
+    },
+
+    // Quien escribió contesta: el mensaje vuelve a quedar pendiente
+    'POST /api/support/replies': async ({ req, url }) => {
+      const user = await requireUser(req);
+      const text = textField(await readJson(req), 'body', 'Respuesta', { max: 2000 });
+      const [reply] = await query(
+        `WITH target AS (
+           UPDATE support_messages SET status = 'pendiente' WHERE id = $1 AND user_id = $2 RETURNING id
+         )
+         INSERT INTO support_replies (message_id, from_admin, body)
+         SELECT id, false, $3::text FROM target RETURNING id, from_admin, body, created_at`,
+        [idParam(url), user.id, text]
+      );
+      if (!reply) throw new HttpError(404, 'Mensaje no encontrado.');
+      return [201, reply];
     },
 
     'GET /api/admin/messages': async ({ req }) => {
       await requireAdmin(req);
       return [200, await query(
-        `SELECT id, name, email, message, status, created_at FROM support_messages
-         ORDER BY status = 'resuelto', id DESC LIMIT 200`
+        `SELECT m.id, m.name, m.email, m.message, m.topic, m.status, m.created_at,
+                m.user_id IS NOT NULL AS has_account, ${REPLIES_COLUMN}
+         FROM support_messages m ORDER BY m.status = 'resuelto', m.id DESC LIMIT 200`
       )];
+    },
+
+    'POST /api/admin/replies': async ({ req, url }) => {
+      await requireAdmin(req);
+      const text = textField(await readJson(req), 'body', 'Respuesta', { max: 2000 });
+      const [reply] = await query(
+        `WITH target AS (
+           UPDATE support_messages SET status = 'respondido'
+           WHERE id = $1 AND user_id IS NOT NULL RETURNING id
+         )
+         INSERT INTO support_replies (message_id, from_admin, body)
+         SELECT id, true, $2::text FROM target RETURNING id, from_admin, body, created_at`,
+        [idParam(url), text]
+      );
+      if (!reply) throw new HttpError(404, 'El mensaje ya no existe o se envió sin cuenta.');
+      return [201, reply];
+    },
+
+    'DELETE /api/admin/messages': async ({ req, url }) => {
+      await requireAdmin(req);
+      await query('DELETE FROM support_messages WHERE id = $1', [idParam(url)]);
+      return [204];
     },
 
     'PATCH /api/admin/messages': async ({ req, url }) => {

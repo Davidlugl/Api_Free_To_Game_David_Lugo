@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import logo from '../assets/logo.png';
 import { useAuthStore } from '../store/useAuthStore';
 import './Header.css';
 
@@ -9,7 +10,8 @@ export default function Header() {
     <header className="main-header glass-panel">
       <div className="header-container">
         <Link to="/" className="logo">
-          <span className="logo-text">API <span className="accent">MOVIE</span></span>
+          <img src={logo} alt="" className="logo-img" />
+          <span className="logo-text">Free To <span className="accent">Game</span></span>
         </Link>
 
         <nav className="main-nav">

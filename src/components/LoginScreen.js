@@ -44,7 +44,7 @@ export default function LoginScreen() {
         <View style={styles.overlay}>
           {/* Logo simulado */}
           <View style={styles.header}>
-            <Text style={styles.logoText}>API MOVIE</Text>
+            <Text style={styles.logoText}>FREE TO GAME</Text>
           </View>
 
           <View style={styles.authContainer}>
@@ -85,7 +85,7 @@ export default function LoginScreen() {
               </TouchableOpacity>
 
               <View style={styles.footerLinks}>
-                <Text style={styles.footerText}>¿Primera vez en Api Movie?</Text>
+                <Text style={styles.footerText}>¿Primera vez en Free To Game?</Text>
                 <TouchableOpacity onPress={() => router.push('/register')}>
                   <Text style={styles.linkText}> Suscríbete ahora.</Text>
                 </TouchableOpacity>

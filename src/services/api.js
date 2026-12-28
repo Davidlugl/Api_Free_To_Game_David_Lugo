@@ -80,7 +80,19 @@ export const removeFavorite = (id, token) =>
 export const sendSupportMessage = (data, token) =>
   request('/support', { method: 'POST', body: data, token });
 
+/** Mensajes de ayuda propios, con sus respuestas */
+export const getMySupportMessages = (token) => request('/support', { token });
+
+export const replyToSupport = (id, body, token) =>
+  request(`/support/replies?id=${id}`, { method: 'POST', body: { body }, token });
+
 /** Mensajes de ayuda: solo para administradores */
+export const replyAsAdmin = (id, body, token) =>
+  request(`/admin/replies?id=${id}`, { method: 'POST', body: { body }, token });
+
+export const deleteSupportMessage = (id, token) =>
+  request(`/admin/messages?id=${id}`, { method: 'DELETE', token });
+
 export const getSupportMessages = (token) => request('/admin/messages', { token });
 
 export const setMessageStatus = (id, status, token) =>

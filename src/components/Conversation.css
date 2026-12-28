@@ -1,0 +1,117 @@
+.conversation {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.conversation-reply {
+  max-width: 85%;
+  align-self: flex-start;
+  padding: 0.7rem 1rem;
+  border-radius: 12px;
+  background-color: rgba(255, 255, 255, 0.07);
+}
+
+.conversation-reply.own {
+  align-self: flex-end;
+  background-color: rgba(99, 102, 241, 0.25);
+}
+
+.conversation-reply small {
+  color: var(--text-secondary);
+}
+
+.conversation-reply p {
+  margin: 0.2rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.conversation form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.conversation-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.conversation textarea {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  resize: vertical;
+  font: inherit;
+  color: var(--text-primary);
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: var(--btn-radius);
+}
+
+.conversation-error {
+  color: #ff8080;
+  font-size: 0.9rem;
+}
+
+.conversation-send {
+  padding: 0.55rem 1.2rem;
+  border-radius: var(--btn-radius);
+  background-color: var(--accent-hover);
+  color: white;
+  font-weight: 600;
+}
+
+.conversation-send:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.chip {
+  padding: 0.3rem 0.8rem;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.chip:hover,
+.chip[aria-pressed='true'] {
+  color: white;
+  border-color: var(--accent-color);
+  background-color: rgba(99, 102, 241, 0.25);
+}
+
+.conversation textarea:focus-visible,
+.conversation-send:focus-visible,
+.chip:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
+}
+
+/* Etiqueta de estado, compartida por Mensajes y Ayuda */
+.message-status {
+  flex-shrink: 0;
+  padding: 0.2rem 0.7rem;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #0a0a0f;
+  background-color: var(--warning);
+}
+
+.message-status.en_proceso {
+  background-color: #60a5fa;
+}
+
+.message-status.respondido {
+  background-color: #c4b5fd;
+}
+
+.message-status.resuelto {
+  background-color: var(--success);
+}

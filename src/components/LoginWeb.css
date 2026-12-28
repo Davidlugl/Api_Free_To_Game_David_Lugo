@@ -18,10 +18,18 @@
   justify-content: center;
 }
 
-.netflix-logo {
+.auth-logo img {
+  width: 52px;
+  height: 52px;
+}
+
+.auth-logo {
   position: absolute;
-  top: 30px;
+  top: 24px;
   left: 50px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   color: #ff4655; /* Valorant Red */
   font-size: 32px;
   font-weight: 900;
@@ -57,6 +65,7 @@
 }
 
 .input-group input,
+.input-group select,
 .input-group textarea {
   width: 100%;
   padding: 16px 20px;
@@ -75,7 +84,13 @@
   resize: vertical;
 }
 
+/* La lista desplegada usa el fondo del sistema: sin esto el texto claro no se lee */
+.input-group option {
+  background-color: #0f1923;
+}
+
 .input-group input:focus,
+.input-group select:focus,
 .input-group textarea:focus {
   background-color: rgba(255, 255, 255, 0.1);
   border-color: #ff4655;
@@ -186,10 +201,38 @@
   margin-bottom: 16px;
 }
 
+.my-messages {
+  margin-bottom: 30px;
+  color: #ece8e1;
+  font-size: 14px;
+}
+
+.my-messages details {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 12px 0;
+}
+
+.my-messages summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.my-messages summary small {
+  display: block;
+  color: #a5ada8;
+  font-weight: 400;
+}
+
+.my-messages details > p {
+  margin-top: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 600px) {
-  .netflix-logo {
+  .auth-logo {
     left: 20px;
-    font-size: 26px;
+    font-size: 24px;
   }
 
   .login-card-web {

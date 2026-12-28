@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import logo from '../assets/logo.png';
 import './LoginWeb.css';
 
 /**
@@ -8,7 +9,11 @@ import './LoginWeb.css';
 export default function AuthCard({ title, message, embedded = false, children }) {
   return (
     <div className={embedded ? 'login-web-embedded' : 'login-web-container'}>
-      {!embedded && <Link to="/" className="netflix-logo">FreeToGame</Link>}
+      {!embedded && (
+        <Link to="/" className="auth-logo">
+          <img src={logo} alt="" /> Free To Game
+        </Link>
+      )}
 
       <div className="login-card-web">
         <h1>{title}</h1>

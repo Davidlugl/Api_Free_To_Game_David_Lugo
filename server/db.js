@@ -36,14 +36,40 @@ const TABLES = [
     name       VARCHAR(60) NOT NULL,
     email      VARCHAR(254) NOT NULL,
     message    TEXT NOT NULL,
-    status     TEXT NOT NULL DEFAULT 'pendiente' CHECK (status IN ('pendiente', 'resuelto')),
+    topic      TEXT NOT NULL DEFAULT 'otro',
+    status     TEXT NOT NULL DEFAULT 'pendiente',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT support_messages_status_check
+      CHECK (status IN ('pendiente', 'en_proceso', 'respondido', 'resuelto'))
+  )`,
+  `CREATE TABLE IF NOT EXISTS support_replies (
+    id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    message_id INTEGER NOT NULL REFERENCES support_messages(id) ON DELETE CASCADE,
+    from_admin BOOLEAN NOT NULL,
+    body       TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
+  'CREATE INDEX IF NOT EXISTS support_replies_message_id ON support_replies (message_id)',
 ];
 
-/** Crea las tablas que falten. */
+/** Crea las tablas que falten y actualiza las de versiones anteriores sin perder datos. */
 export async function createTables(db) {
   for (const statement of TABLES) await db.query(statement);
+
+  // La primera versión de support_messages no tenía "topic" y solo admitía dos estados.
+  const { rows } = await db.query(
+    `SELECT 1 FROM information_schema.columns
+     WHERE table_schema = current_schema() AND table_name = 'support_messages' AND column_name = 'topic'`
+  );
+  if (rows.length === 0) {
+    await db.query(
+      `ALTER TABLE support_messages
+         ADD COLUMN IF NOT EXISTS topic TEXT NOT NULL DEFAULT 'otro',
+         DROP CONSTRAINT IF EXISTS support_messages_status_check,
+         ADD CONSTRAINT support_messages_status_check
+           CHECK (status IN ('pendiente', 'en_proceso', 'respondido', 'resuelto'))`
+    );
+  }
 }
 
 /** Devuelve el pool de conexiones a PostgreSQL. */

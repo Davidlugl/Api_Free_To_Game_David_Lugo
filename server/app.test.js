@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { createApp } from './app.js';
-import { openPool } from './db.js';
+import { createTables, openPool } from './db.js';
 
 function openTestDb() {
   const db = new PGlite();
@@ -144,6 +144,67 @@ test('ayuda: se guarda el mensaje y solo el administrador lo gestiona', async ()
   const updated = (await call('GET', '/admin/messages', { token: adminToken })).data;
   assert.equal(updated.at(-1).id, data[0].id);
   assert.equal(updated.at(-1).status, 'resuelto');
+});
+
+test('ayuda: conversación entre el usuario y el administrador', async () => {
+  const token = await newUser('cuatro');
+  const other = await newUser('cinco');
+  const adminToken = (await call('POST', '/auth/login', { body: admin })).data.token;
+  const body = { name: 'Cuatro', email: 'cuatro@mail.com', message: 'El juego no carga bien', topic: 'juego' };
+  assert.equal((await call('POST', '/support', { body: { ...body, topic: 'raro' }, token })).status, 400);
+  assert.equal((await call('POST', '/support', { body, token })).status, 201);
+  assert.equal((await call('POST', '/support', { body: { ...body, topic: 'error' } })).status, 201);
+
+  const [sinCuenta, mensaje] = (await call('GET', '/admin/messages', { token: adminToken })).data;
+  assert.equal(sinCuenta.has_account, false);
+  assert.equal(mensaje.has_account, true);
+  assert.equal(mensaje.topic, 'juego');
+  assert.deepEqual(mensaje.replies, []);
+
+  const reply = { body: '¿Qué navegador usas?' };
+  const adminPath = `/admin/replies?id=${mensaje.id}`;
+  const userPath = `/support/replies?id=${mensaje.id}`;
+  assert.equal((await call('POST', adminPath, { token, body: reply })).status, 403);
+  assert.equal((await call('POST', adminPath, { token: adminToken, body: { body: ' ' } })).status, 400);
+  assert.equal((await call('POST', `/admin/replies?id=${sinCuenta.id}`, { token: adminToken, body: reply })).status, 404);
+  const sent = await call('POST', adminPath, { token: adminToken, body: reply });
+  assert.equal(sent.status, 201);
+  assert.equal(sent.data.from_admin, true);
+
+  const mine = async (who) => (await call('GET', '/support', { token: who })).data;
+  assert.equal((await mine(token))[0].status, 'respondido');
+  assert.equal((await call('GET', '/support')).status, 401);
+  assert.deepEqual(await mine(other), []);
+  assert.equal((await call('POST', userPath, { token: other, body: reply })).status, 404);
+
+  assert.equal((await call('POST', userPath, { token, body: { body: 'Chrome' } })).status, 201);
+  const [updated] = await mine(token);
+  assert.equal(updated.status, 'pendiente');
+  assert.deepEqual(updated.replies.map((r) => [r.from_admin, r.body]), [
+    [true, '¿Qué navegador usas?'],
+    [false, 'Chrome'],
+  ]);
+
+  const path = `/admin/messages?id=${mensaje.id}`;
+  assert.equal((await call('PATCH', path, { token: adminToken, body: { status: 'en_proceso' } })).status, 204);
+  assert.equal((await call('DELETE', path, { token })).status, 403);
+  assert.equal((await call('DELETE', path, { token: adminToken })).status, 204);
+  assert.deepEqual(await mine(token), []);
+});
+
+test('actualiza la tabla de mensajes antigua sin perder datos', async () => {
+  const db = openTestDb();
+  await db.query('CREATE TABLE users (id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY)');
+  await db.query(`CREATE TABLE support_messages (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, message TEXT,
+    status TEXT NOT NULL DEFAULT 'pendiente' CHECK (status IN ('pendiente', 'resuelto')))`);
+  await db.query("INSERT INTO support_messages (message) VALUES ('antiguo')");
+  await createTables(db);
+  await createTables(db);
+  await db.query("UPDATE support_messages SET status = 'en_proceso'");
+  const { rows } = await db.query('SELECT message, topic, status FROM support_messages');
+  assert.deepEqual(rows, [{ message: 'antiguo', topic: 'otro', status: 'en_proceso' }]);
+  await db.end();
 });
 
 test('juegos: reenvía filtros, usa caché y trata los errores', async () => {
