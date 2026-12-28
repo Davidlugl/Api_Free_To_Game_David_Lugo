@@ -226,7 +226,9 @@ export async function createApp({
 
       const now = Date.now();
       for (const [key, entry] of loginFailures) if (entry.expires <= now) loginFailures.delete(key);
-      const failureKey = `${req.socket.remoteAddress}|${email}`;
+      // En Vercel la IP real llega en esta cabecera, que Vercel no deja falsificar.
+      const ip = process.env.VERCEL ? req.headers['x-forwarded-for'] : req.socket.remoteAddress;
+      const failureKey = `${ip}|${email}`;
       const failures = loginFailures.get(failureKey) ?? { count: 0, expires: now + LOGIN_FAILURE_WINDOW };
       if (failures.count >= MAX_LOGIN_FAILURES) {
         throw new HttpError(429, 'Demasiados intentos. Espera unos minutos y vuelve a probar.');
